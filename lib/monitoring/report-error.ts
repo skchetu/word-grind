@@ -13,6 +13,7 @@ const NAMES: Record<Service, string> = {
 // for the Vercel logs. Running out of credit gets its own title, "Out of
 // credit: Claude", which the alert rule and the Gmail filter look for.
 export function reportError(service: Service, what: string, error: unknown) {
+  if (isAbandonedPrerender(error)) return;
   const reason = errorReason(error);
   console.error(`${what}:`, error);
   Sentry.withScope((scope) => {
@@ -43,4 +44,25 @@ function asError(error: unknown): unknown {
     return new Error(error.message, { cause: error });
   }
   return error;
+}
+
+// While Next.js prerenders a page ahead of time (for example to prefetch it),
+// it cuts off any uncached fetch still running when the prerender finishes,
+// and that render is thrown away. Supabase turns the cut-off fetch into an
+// ordinary error result, so without this check a discarded render looks like
+// a database failure. Nothing failed for the person using the app, so it
+// isn't reported. Next marks the error with a digest, and Supabase keeps only
+// its message, so both are checked.
+const PRERENDER_ABORT = "rejects when the prerender is complete";
+
+function isAbandonedPrerender(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  if ("digest" in error && error.digest === "HANGING_PROMISE_REJECTION") {
+    return true;
+  }
+  return (
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.includes(PRERENDER_ABORT)
+  );
 }

@@ -50,4 +50,25 @@ describe("reportError", () => {
     expect((sent as Error).message).toBe("permission denied");
     expect((sent as Error).cause).toBe(failure);
   });
+  it("ignores a fetch cut off when a prerender finishes", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // As Supabase returns it: the message survives, the digest doesn't.
+    reportError("supabase", "Loading this week failed", {
+      message:
+        'TypeError: During prerendering, fetch() rejects when the prerender is complete. This occurred at route "/".',
+      details: "",
+      hint: "",
+      code: "",
+    });
+    // As Next.js throws it, when it reaches a catch directly.
+    reportError(
+      "supabase",
+      "Loading this week failed",
+      Object.assign(new Error("aborted"), {
+        digest: "HANGING_PROMISE_REJECTION",
+      }),
+    );
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+  });
 });
