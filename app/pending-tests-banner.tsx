@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 
@@ -47,6 +48,8 @@ export async function PendingTestsBanner() {
     today,
   );
   if (pending.length === 0) return <LastTestCard userId={userId} />;
+  const todays = pending.find((week) => testDay(week.startsOn) === today);
+  const missed = pending.filter((week) => week !== todays);
 
   return (
     <section
@@ -58,20 +61,57 @@ export async function PendingTestsBanner() {
           ? "A test is waiting for you"
           : `${pending.length} tests are waiting for you`}
       </h2>
-      <ul className="mt-3 flex flex-col gap-2">
-        {pending.map((week) => (
-          <li key={week.id} className="flex items-center justify-between gap-3">
-            <span className="text-sm">
-              {testDay(week.startsOn) === today
-                ? "Today's test"
-                : `Missed test from ${formatDay(testDay(week.startsOn))}`}
-            </span>
-            <Button asChild size="sm">
-              <Link href={`/test/${week.startsOn}`}>Take it</Link>
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {todays && (
+        <ul className="mt-3">
+          <TestRow startsOn={todays.startsOn} label="Today's test" />
+        </ul>
+      )}
+      {missed.length === 1 && (
+        <ul className="mt-3">
+          {missed.map((week) => (
+            <MissedRow key={week.id} startsOn={week.startsOn} />
+          ))}
+        </ul>
+      )}
+      {/* Two or more make-ups fold into one closed row, so they don't push
+          today's drill down the page. No buttons sit in the <summary>, so
+          a native <details> is enough. */}
+      {missed.length > 1 && (
+        <details className="group mt-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+            {missed.length} missed tests
+            <ChevronDown
+              aria-hidden
+              className="size-5 text-muted-foreground group-open:rotate-180 motion-safe:transition-transform"
+            />
+          </summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {missed.map((week) => (
+              <MissedRow key={week.id} startsOn={week.startsOn} />
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
+  );
+}
+
+function MissedRow({ startsOn }: { startsOn: string }) {
+  return (
+    <TestRow
+      startsOn={startsOn}
+      label={`Missed test from ${formatDay(testDay(startsOn))}`}
+    />
+  );
+}
+
+function TestRow({ startsOn, label }: { startsOn: string; label: string }) {
+  return (
+    <li className="flex items-center justify-between gap-3">
+      <span className="text-sm">{label}</span>
+      <Button asChild size="sm">
+        <Link href={`/test/${startsOn}`}>Take it</Link>
+      </Button>
+    </li>
   );
 }
