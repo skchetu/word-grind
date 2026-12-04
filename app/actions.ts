@@ -10,7 +10,13 @@ import { nextHouseholdLevel, saveHouseholdLevel } from "@/app/household-level";
 import { createWeekRecap } from "@/app/test/week-recap";
 import { canCallClaude, logClaudeCall } from "@/lib/ai/calls";
 import { generateTip, plainTip, TIP_MODEL } from "@/lib/ai/generate-tip";
-import { generateWeek, WEEK_MODEL } from "@/lib/ai/generate-week";
+import {
+  fallbackWeek,
+  generateWeek,
+  WEEK_MODEL,
+} from "@/lib/ai/generate-week";
+import type { WeekOutput } from "@/lib/ai/schemas";
+import { isDemoHousehold } from "@/lib/demo/household";
 import { normalize } from "@/lib/grading/normalize";
 import type { Mode } from "@/lib/session/machine";
 import {
@@ -63,8 +69,12 @@ export async function generateThisWeek() {
     .maybeSingle();
   if (existing) return;
 
+  // The guest demo gets a saved backup list, never a Claude call.
+  const weekNumber = Math.floor(Date.parse(startsOn) / WEEK_MS);
+  const demo = (await isDemoHousehold(supabase)) === true;
+
   // Each failed save would otherwise cost another Claude call per click.
-  if (!(await canCallClaude(supabase, userId, "week"))) {
+  if (!demo && !(await canCallClaude(supabase, userId, "week"))) {
     throw new Error("Daily limit for new lists reached. Try again tomorrow.");
   }
 
@@ -99,18 +109,23 @@ export async function generateThisWeek() {
   const avoid = recentWordsSchema.parse(recent ?? []).map((row) => row.text);
   const focus = focusSchema.parse(lastRecap)?.next_week_focus ?? [];
 
-  const { week, usage } = await generateWeek(
-    { difficulty, topics, avoid, focus },
-    { weekNumber: Math.floor(Date.parse(startsOn) / WEEK_MS) },
-  );
-
-  // Logged even for a fallback week: rejected attempts are still billed.
-  await logClaudeCall(supabase, {
-    userId,
-    feature: "week",
-    model: WEEK_MODEL,
-    usage,
-  });
+  let week: WeekOutput;
+  if (demo) {
+    week = fallbackWeek(weekNumber);
+  } else {
+    const generated = await generateWeek(
+      { difficulty, topics, avoid, focus },
+      { weekNumber },
+    );
+    week = generated.week;
+    // Logged even for a fallback week: rejected attempts are still billed.
+    await logClaudeCall(supabase, {
+      userId,
+      feature: "week",
+      model: WEEK_MODEL,
+      usage: generated.usage,
+    });
+  }
 
   const { data: weekId, error } = await supabase.rpc("save_week", {
     p_starts_on: startsOn,
