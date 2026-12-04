@@ -2,9 +2,16 @@
 
 A spelling and vocab app for two people: AI-generated weekly lists, spaced repetition, and a head-to-head scoreboard.
 
-**Live app: [word-grind.vercel.app](https://word-grind.vercel.app)**. Sign-in is invite-only (a magic link for our household).
+**Live app: [word-grind.vercel.app](https://word-grind.vercel.app)**. Sign-in is invite-only (a magic link for our household), so the screenshots below show what's behind it.
 
 Each Monday, Claude writes a themed list of 10 GRE-style words at the household's difficulty level. Through the week, a short daily drill reads each word aloud and asks you to spell it, using spaced repetition. On Sunday, a timed test settles a head-to-head scoreboard, Claude writes a recap of the week's mistakes, and the difficulty moves up or down for next week.
+
+<p align="center">
+  <img src="docs/screenshots/drill-feedback.png" width="260" alt="Practice screen after a wrong answer: the typed 'aperatus' is lined up against 'apparatus', with the missing p and the wrong e highlighted, and a one-line tip underneath">
+  <img src="docs/screenshots/word-card.png" width="260" alt="Word page for 'desiccate' with its pronunciation, definition, three example sentences, origin, a memory trick and past answers">
+  <img src="docs/screenshots/scoreboard.png" width="260" alt="Scoreboard with Claude's weekly recap of shared mistakes and next week's focus, above a bar chart of Sunday test scores for both players">
+</p>
+<p align="center"><sub>Letter-by-letter feedback, a word card, and the weekly recap with the head-to-head chart (phone, light mode).</sub></p>
 
 ## What it does
 
