@@ -2,22 +2,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { TokenUsage } from "./generate-week";
 import { isOverLimit, limitWindowStart, type AiFeature } from "./limits";
+import { maySpend } from "@/lib/demo/household";
 import { reportError } from "@/lib/monitoring/report-error";
 
-// Whether this person may make another call for a feature today. Refuses
-// if the count itself fails, so an outage can't lift the limit.
+// Whether this person may make another call for a feature today. The guest
+// demo never may. Refuses if either check fails, so an outage can't lift
+// the limit.
 export async function canCallClaude(
   supabase: SupabaseClient,
   userId: string,
   feature: AiFeature,
 ): Promise<boolean> {
-  const { count, error } = await supabase
-    .from("ai_calls")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", userId)
-    .eq("feature", feature)
-    .gte("created_at", limitWindowStart());
-  return !error && !isOverLimit(feature, count ?? 0);
+  const [{ count, error }, allowed] = await Promise.all([
+    supabase
+      .from("ai_calls")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", userId)
+      .eq("feature", feature)
+      .gte("created_at", limitWindowStart()),
+    maySpend(supabase),
+  ]);
+  return allowed && !error && !isOverLimit(feature, count ?? 0);
 }
 
 // Records a call in ai_calls. A failed log is reported but never blocks the

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { AUDIO_BUCKET } from "./audio-url";
 import { synthesize, type ElevenLabsConfig } from "./elevenlabs";
+import { maySpend } from "@/lib/demo/household";
 import { reportError } from "@/lib/monitoring/report-error";
 
 // One recording to make: the text to read, where to store it, and the row
@@ -90,12 +91,14 @@ export async function makeClips(
 }
 
 // Records every missing clip for a week with ElevenLabs and saves it to
-// Supabase Storage. Runs on the server after the week is saved.
+// Supabase Storage. Runs on the server after the week is saved. The guest
+// demo records nothing: it only uses words that already have their clips.
 export async function recordWeekAudio(
   supabase: SupabaseClient,
   weekId: string,
   config: ElevenLabsConfig,
 ) {
+  if (!(await maySpend(supabase))) return { made: 0, failed: 0 };
   const { data, error } = await supabase
     .from("week_words")
     .select(
@@ -110,11 +113,12 @@ export async function recordWeekAudio(
 
 // Records the sentences that don't have a clip yet, such as a returning
 // word's new sentence. Runs on the server after the drill has loaded.
-export function recordSentenceAudio(
+export async function recordSentenceAudio(
   supabase: SupabaseClient,
   sentences: { id: string; sentence: string; audio_path: string | null }[],
   config: ElevenLabsConfig,
 ) {
+  if (!(await maySpend(supabase))) return { made: 0, failed: 0 };
   const jobs = sentences
     .filter((s) => !s.audio_path)
     .map((s) => ({

@@ -11,6 +11,7 @@ import { createWeekRecap } from "@/app/test/week-recap";
 import { canCallClaude, logClaudeCall } from "@/lib/ai/calls";
 import { generateTip, plainTip, TIP_MODEL } from "@/lib/ai/generate-tip";
 import { generateWeek, WEEK_MODEL } from "@/lib/ai/generate-week";
+import { isDemoHousehold } from "@/lib/demo/household";
 import { normalize } from "@/lib/grading/normalize";
 import type { Mode } from "@/lib/session/machine";
 import {
@@ -62,6 +63,11 @@ export async function generateThisWeek() {
     .eq("starts_on", startsOn)
     .maybeSingle();
   if (existing) return;
+
+  // The guest demo's weeks are written by its reset, never by Claude.
+  if ((await isDemoHousehold(supabase)) === true) {
+    throw new Error("The demo's list is made when the demo starts.");
+  }
 
   // Each failed save would otherwise cost another Claude call per click.
   if (!(await canCallClaude(supabase, userId, "week"))) {
